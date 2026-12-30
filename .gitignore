@@ -1,0 +1,19 @@
+# Repo publik ini KHUSUS proyek video lirik 3D VS Code (HAIKAL Edition).
+# Jangan pernah masukkan proyek lain (mis. Kerja Web & App), data pribadi,
+# backup, atau folder referensi ke repo ini.
+
+# Folder referensi / arsip proyek (tidak dibutuhkan untuk render)
+datang-lagi/
+lyricsenrai/
+video yang ingin ikal buat (jadikan sebagai referensi)/
+
+# Hasil render, preview, dan stage (dibuat ulang oleh GitHub Actions)
+**/output/
+**/preview/
+**/stages/*/out/
+**/node_modules/
+
+# File sementara / log
+*.log
+.DS_Store
+Thumbs.db

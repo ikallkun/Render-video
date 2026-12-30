@@ -1,0 +1,223 @@
+name: Render Video Lirik 3D (HAIKAL Edition)
+
+# Manual: Actions -> Render Video Lirik 3D -> Run workflow -> isi slug lagu
+# (nama folder di lagu/, contoh: datang-lagi).
+on:
+  workflow_dispatch:
+    inputs:
+      song:
+        description: "Slug folder lagu di lagu/ (contoh: datang-lagi)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ inputs.song }}
+  cancel-in-progress: false
+
+env:
+  CHUNKS: "16"
+  PLAYWRIGHT_VERSION: "1.50.0"
+
+jobs:
+  # ── 1. Preview gate: audit lirik/timing + light preview 360x640 @ 12 fps ──
+  gate:
+    name: Audit + Preview Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validasi input lagu
+        run: |
+          set -euo pipefail
+          SONG="${{ inputs.song }}"
+          if [[ ! "$SONG" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+            echo "::error::Slug lagu tidak valid: $SONG"
+            exit 1
+          fi
+          test -f "lagu/$SONG/choreography.js" || { echo "::error::lagu/$SONG/choreography.js tidak ada"; exit 1; }
+          test -f "lagu/$SONG/assets/edit.wav" || { echo "::error::lagu/$SONG/assets/edit.wav tidak ada"; exit 1; }
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install sistem (Xvfb, ffmpeg, Mesa, PIL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg python3-pil libgl1-mesa-dri
+
+      - name: Cache Chromium Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-chromium-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install dependensi lagu + Chromium Playwright
+        working-directory: lagu/${{ inputs.song }}
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@${PLAYWRIGHT_VERSION}
+          npx playwright install --with-deps chromium
+
+      - name: Audit lirik & timing
+        working-directory: lagu/${{ inputs.song }}
+        run: npm run audit
+
+      - name: Light preview gate (360x640 @ 12 fps + contact sheet)
+        working-directory: lagu/${{ inputs.song }}
+        run: npm run light-preview
+
+      - name: Upload preview gate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ inputs.song }}
+          path: |
+            lagu/${{ inputs.song }}/preview/preview_360x640_12fps.mp4
+            lagu/${{ inputs.song }}/preview/contact_sheet_*.jpg
+            lagu/${{ inputs.song }}/preview/timing_table.md
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ── 2. Render master 1080x1920 @ 60 fps, 16 chunk paralel (kualitas sama) ──
+  chunks:
+    name: Chunk ${{ matrix.chunk }}/16
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install sistem (Xvfb, ffmpeg, Mesa)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg libgl1-mesa-dri
+
+      - name: Cache Chromium Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-chromium-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install dependensi lagu + Chromium Playwright
+        working-directory: lagu/${{ inputs.song }}
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@${PLAYWRIGHT_VERSION}
+          npx playwright install --with-deps chromium
+
+      - name: Render chunk ${{ matrix.chunk }}/16 (1080x1920 @ 60 fps, CRF 15)
+        working-directory: lagu/${{ inputs.song }}
+        env:
+          CHUNKS: "16"
+        run: node scripts/render.mjs --chunk=${{ matrix.chunk }}/16 --force
+
+      - name: Upload chunk ${{ matrix.chunk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ inputs.song }}-${{ matrix.chunk }}
+          path: lagu/${{ inputs.song }}/output/chunks/chunk_*.mp4
+          if-no-files-found: error
+          retention-days: 3
+
+  # ── 3. Gabung chunk + render Stage X + Loading v1 + assemble → artifact ──
+  final:
+    name: Merge + Stage + Assemble
+    needs: [gate, chunks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install sistem (Xvfb, ffmpeg, Mesa)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg libgl1-mesa-dri
+
+      - name: Cache Chromium Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-chromium-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install dependensi lagu + Chromium Playwright
+        working-directory: lagu/${{ inputs.song }}
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright@${PLAYWRIGHT_VERSION}
+          npx playwright install --with-deps chromium
+
+      - name: Download semua chunk
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-${{ inputs.song }}-*
+          path: lagu/${{ inputs.song }}/output/chunks
+          merge-multiple: true
+
+      - name: Cek kelengkapan 16 chunk
+        run: |
+          set -euo pipefail
+          cd "lagu/${{ inputs.song }}/output/chunks"
+          ls -lh
+          COUNT=$(ls chunk_*.mp4 | wc -l)
+          if [ "$COUNT" -ne 16 ]; then
+            echo "::error::Chunk tidak lengkap: $COUNT/16"
+            exit 1
+          fi
+
+      - name: Merge chunk + audio (stream-copy, VERIFY OK)
+        working-directory: lagu/${{ inputs.song }}
+        env:
+          CHUNKS: "16"
+        run: node scripts/render.mjs --merge --chunks=16
+
+      - name: Render Stage X (1080x1920 @ 60 fps)
+        working-directory: lagu/${{ inputs.song }}
+        env:
+          CHUNKS: "16"
+        run: npm run stage:x
+
+      - name: Render Loading v1 (1080x1920 @ 60 fps)
+        working-directory: lagu/${{ inputs.song }}
+        env:
+          CHUNKS: "16"
+        run: npm run stage:loading
+
+      - name: Assemble video final (Stage X → Loading v1 → Master VS Code)
+        working-directory: lagu/${{ inputs.song }}
+        env:
+          CHUNKS: "16"
+        run: npm run assemble
+
+      - name: Upload video final
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-${{ inputs.song }}
+          path: |
+            lagu/${{ inputs.song }}/output/*.mp4
+            lagu/${{ inputs.song }}/output/render.log
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,26 @@
+{
+  "name": "haikal-edition-lyric",
+  "private": true,
+  "type": "module",
+  "description": "HAIKAL Edition — template video lirik kinetic VS Code 3D (1080x1920 60fps) + Stage X + Loading v1",
+  "scripts": {
+    "new-song": "node scripts/new_song.mjs",
+    "preview": "node server.mjs",
+    "audit": "node scripts/timing_audit.mjs",
+    "light-preview": "node scripts/preview.mjs",
+    "benchmark": "node scripts/render.mjs --benchmark",
+    "render": "node scripts/render.mjs",
+    "render:chunk": "node scripts/render.mjs --chunk=1/12",
+    "render:merge": "node scripts/render.mjs --merge",
+    "stage:x": "node stages/x-terminal/render_stage_x.mjs",
+    "stage:x:photo": "node stages/x-terminal/render_stage_x.mjs --mode=photo",
+    "stage:x:quick": "node stages/x-terminal/render_stage_x.mjs --mode=video --size=540 --fps=24",
+    "stage:loading": "node stages/loading/render_stage_loading.mjs",
+    "stage:loading:quick": "node stages/loading/render_stage_loading.mjs --size=540 --fps=24",
+    "assemble": "node scripts/assemble.mjs",
+    "tiktok": "node scripts/tiktok_prep.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

@@ -1,0 +1,17 @@
+@font-face {
+  font-family: 'Cascadia';
+  src: url('../../assets/CascadiaCode.ttf') format('truetype');
+  font-weight: 200 700; font-style: normal;
+}
+html, body { margin: 0; padding: 0; background: #000; }
+#stage { width: 540px; height: 960px; overflow: hidden; background: #000; position: relative; }
+#phone {
+  width: 1080px; height: 1920px; position: absolute; left: 0; top: 0;
+  transform: scale(0.5); transform-origin: top left;
+  background: #000; overflow: hidden; color: #eef2f6;
+  font-family: 'Cascadia', 'DejaVu Sans Mono', monospace;
+  -webkit-font-smoothing: antialiased;
+}
+/* Stage mandiri: overlay loading v1 selalu tampil (animasi opacity diatur window.seek). */
+#load { opacity: 1; }
+#flash { position: absolute; inset: 0; background: #e8f0ff; opacity: 0; z-index: 40; pointer-events: none; }

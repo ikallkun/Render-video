@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>HAIKAL Edition — Loading v1 (Terminal Boot + block progress bar)</title>
+<link rel="stylesheet" href="../shared/loading_v1.css">
+<link rel="stylesheet" href="loading_v1.css">
+</head>
+<body>
+<div id="stage">
+  <div id="phone">
+    <!-- loading v1 — sama persis dengan overlay di stage X, jadi sambungan 16% terlihat mulus -->
+    <div id="load">
+      <div id="lprompt"><span class="lg">$</span> play <span class="ls" id="lpromptTitle"></span></div>
+      <div id="lcenter">
+        <div id="lhead">
+          <div id="ltitle"></div>
+          <div id="lartist"></div>
+        </div>
+        <div id="lbar">
+          <span class="lbrk l">[</span>
+          <span id="lblocks"></span>
+          <span class="lbrk r">]</span>
+          <span id="lpct">0%</span>
+        </div>
+        <div id="lstatus"><span class="lg">&gt;</span> <span id="lstatusText"></span><span class="lcur2" id="lcur2"></span></div>
+      </div>
+    </div>
+    <div id="flash"></div>
+  </div>
+</div>
+<script src="../shared/loading_v1.js"></script>
+<script src="loading_v1.js"></script>
+</body>
+</html>

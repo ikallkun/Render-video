@@ -1,0 +1,33 @@
+{
+  "song": "Somebody's Pleasure",
+  "artist": "Aziz Hedra",
+  "bpm": 124.14,
+  "beatPhase": 0.425,
+  "audioEditDuration": 61.5,
+  "videoDuration": 67.0,
+  "source": "Lyrics dari video referensi SnapTik.Net_7606976939181608199_hd.mp4 (OCR/frame) dan audio SnapTik.Net_7606976939181608199.mp3; timing kata dicocokkan dengan faster-whisper medium.en + small.en (word timestamps) dan batas tampil teks video referensi.",
+  "notes": [
+    "0.0-4.6 dtk adalah intro instrumental; 'Oh' di 0-1.5 dtk pada Whisper adalah halusinasi. Vokal lirik pertama 'It' mulai ~4.76 dtk.",
+    "Vokal berakhir ~57.8 dtk ('sure'). 57.8-60.1 dtk adalah sustain/reverb; lirik terakhir 'To always make sure' ditahan di layar sampai 60.06 dtk mengikuti video referensi.",
+    "Fade audio selesai ~60.7-60.9 dtk; file audio di-pad senyap sampai 67.0 dtk untuk overview, fade, dan credit hold.",
+    "Referensi menampilkan 'Gotta have' dua kali (50.0-51.9 dan 52.2-54.1) lalu 'To always make sure' (54.4-60.1); ketiganya dijadikan baris terpisah (L12-L14).",
+    "Ejaan teks mengikuti video referensi: 'I've', 'I'm', 'somebody's' memakai apostrof lurus; 'To always make sure' kapital sesuai referensi; 'When will I got the love' dipertahankan apa adanya."
+  ],
+  "uncertain": [],
+  "lines": [
+    { "id": 1, "text": "It was in a blink of an eye", "srcVisible": [4.7, 8.1], "type": [4.6, 8.5], "fix": "blin -> blink (autocomplete)" },
+    { "id": 2, "text": "Find a way how to say goodbye", "srcVisible": [8.9, 12.2], "type": [9.05, 12.36], "fix": "goodby -> goodbye (autocomplete)" },
+    { "id": 3, "text": "I've got to take me away", "srcVisible": [12.5, 16.4], "type": [12.78, 16.46], "fix": "awya -> away (autocomplete)" },
+    { "id": 4, "text": "From all sadness", "srcVisible": [16.8, 21.3], "type": [17.05, 21.25] },
+    { "id": 5, "text": "Stitch all my wounds", "srcVisible": [21.7, 23.4], "type": [21.58, 23.52] },
+    { "id": 6, "text": "Confess all the sins", "srcVisible": [23.7, 25.5], "type": [23.68, 25.58] },
+    { "id": 7, "text": "And took all my insecure", "srcVisible": [25.8, 29.6], "type": [25.8, 29.65], "fix": "insecrue -> insecure (autocomplete)" },
+    { "id": 8, "text": "When will I got the love", "srcVisible": [30.2, 33.4], "type": [30.18, 33.62] },
+    { "id": 9, "text": "That is so pure?", "srcVisible": [33.8, 38.3], "type": [33.78, 38.42] },
+    { "id": 10, "text": "Gotta have to always make sure", "srcVisible": [38.8, 42.1], "type": [38.68, 42.18] },
+    { "id": 11, "text": "That I'm not just somebody's pleasure", "srcVisible": [42.5, 48.2], "type": [42.36, 48.1], "fix": "plesure -> pleasure (autocomplete)" },
+    { "id": 12, "text": "Gotta have", "srcVisible": [50.0, 51.95], "type": [49.85, 51.96] },
+    { "id": 13, "text": "Gotta have", "srcVisible": [52.15, 54.12], "type": [52.12, 54.14] },
+    { "id": 14, "text": "To always make sure", "srcVisible": [54.4, 60.1], "type": [54.3, 60.06] }
+  ]
+}

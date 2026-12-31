@@ -2,9 +2,11 @@
 // Render STAGE LOADING v1 mandiri — melanjutkan bar dari akhir stage X (default 16%) → 100% → hold.
 // Sambungkan setelah clip stage X: 16% terakhir sama persis (judul, artis, blok, status, posisi).
 //
-//   node stages/loading/render_stage_loading.mjs                               # produksi 1080×1920@60
+//   node stages/loading/render_stage_loading.mjs                               # produksi 1080×1920@60 (total 4.6 dtk = intro lagu)
 //   node stages/loading/render_stage_loading.mjs --size=540 --fps=24 --limit=3 # quick preview / uji sambungan
-// Opsi: --size=1080|540  --fps=60  --start=16  --dur=8  --hold=1.5  --limit=0  --out=…  --sheet=1|0
+// Opsi: --size=1080|540  --fps=60  --start=16  --dur=3.1  --hold=1.5  --limit=0  --out=…  --sheet=1|0
+// Catatan lagu ini: total 4,6 dtk dipilih agar sama dengan intro instrumental
+// (audio master 0–4,6 dtk diputar selama Loading; master lalu lanjut dari lirik pertama).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +16,7 @@ import { parseArgs, hms, openStage, setStageSize, renderClip, makeSheet, probeFi
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(__dirname, 'out');
 const FRAMES_ROOT = '/tmp/opencode/haikal_stage_loading_frames';
-const opt = parseArgs(process.argv.slice(2), { size: 1080, fps: 60, start: 16, dur: 8, hold: 1.5, limit: 0, out: '', sheet: 1 });
+const opt = parseArgs(process.argv.slice(2), { size: 1080, fps: 60, start: 16, dur: 3.1, hold: 1.5, limit: 0, out: '', sheet: 1 });
 
 const S = Number(opt.size) === 540 ? 540 : 1080;
 const H = S === 540 ? 960 : 1920;

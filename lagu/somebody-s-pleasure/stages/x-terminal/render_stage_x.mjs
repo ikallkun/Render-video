@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { META, LINES, CAMERA_SHOTS } from '../../choreography.js';
 import { parseArgs, hms, openStage, setStageSize, renderClip, makeSheet, probeFile } from '../shared/stage_render.mjs';
+import { writeTypingSfx } from './typing_sfx.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(__dirname, 'out');
@@ -39,6 +40,8 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const PHOTO_FILE = path.join(OUT_DIR, 'x_terminal_keyboard.png');
 const CLIP_FILE = opt.out ? path.resolve(opt.out) : path.join(OUT_DIR, `x_terminal_${S}x${H}_${FPS}fps.mp4`);
 const SHEET_FILE = path.join(OUT_DIR, `sheet_x_terminal_${S}p.jpg`);
+const SFX_FILE = path.join(OUT_DIR, 'x_typing_sfx.wav');
+const SFX_JSON = path.join(OUT_DIR, 'x_typing_sfx.json');
 
 console.log(`STAGE X — "${query.title}" · ${query.artist} · ${query.duration}s · ${query.bpm} bpm · ${query.lines} baris lirik · ${query.shots} shot → ${query.output}`);
 
@@ -70,6 +73,14 @@ if (opt.mode === 'all' || opt.mode === 'video') {
   const frames = opt.limit > 0 ? Math.min(fullFrames, Math.round(Number(opt.limit) * FPS)) : fullFrames;
   const dur = frames / FPS;
   console.log(`TIMELINE  total=${TL.duration.toFixed(2)}s  frames=${frames}@${FPS}fps (${dur.toFixed(2)}s)  zoom=${TL.zoom.toFixed(2)}  enter1=${TL.enter1.toFixed(2)}  enter2=${TL.enter2.toFixed(2)}  loadFade=${TL.loadFade.toFixed(2)}  loadEnd=${TL.loadEndPct}%`);
+  // SFX ketikan (klik keyboard + Enter) dari T1_EVENTS/T2_EVENTS — berhenti saat keyboard turun.
+  const ev = await page.evaluate(() => ({
+    t1: window.T1_EVENTS, t2: window.T2_EVENTS,
+    enter1: window.TIMELINE.enter1, enter2: window.TIMELINE.enter2,
+    kbDown1: window.TIMELINE.kbDown1, kbDown2: window.TIMELINE.kbDown2,
+  }));
+  const sfx = writeTypingSfx({ events1: ev.t1, events2: ev.t2, timeline: ev, duration: dur, outFile: SFX_FILE, jsonFile: SFX_JSON });
+  console.log(`OK sfx    ${path.relative(process.cwd(), SFX_FILE)}  ${sfx.clicks} klik  ${sfx.duration.toFixed(2)}s  peak=${sfx.peak.toFixed(3)}  rms=${sfx.rms.toFixed(4)}`);
   const t0 = Date.now();
   await renderClip({ page, fps: FPS, frames, framesDir: path.join(FRAMES_ROOT, 'mp4'), outFile: CLIP_FILE, width: S, height: H });
   console.log(`OK clip   ${path.relative(process.cwd(), CLIP_FILE)}  ${frames} frames  ${dur.toFixed(2)}s  ${(fs.statSync(CLIP_FILE).size / 1024).toFixed(0)} KB  (${hms((Date.now() - t0) / 1000)})  [${probeFile(CLIP_FILE)}]`);

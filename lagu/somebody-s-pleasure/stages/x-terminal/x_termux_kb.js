@@ -43,6 +43,8 @@ function infoFor(ch) {
   const map = {
     '-': { key: 'h', popup: '-', dur: 0.19, gapExtra: 0.055 },
     '"': { key: 'x', popup: '"', dur: 0.19, gapExtra: 0.055 },
+    "'": { key: 'g', popup: "'", dur: 0.19, gapExtra: 0.055 },
+    '’': { key: 'g', popup: '’', dur: 0.19, gapExtra: 0.055 },
     '_': { key: 'f', popup: '_', dur: 0.19, gapExtra: 0.055 },
     '.': { key: '.', popup: false, gapExtra: 0.012 },
     '/': { key: '/', popup: '/', slash: true, gapExtra: 0.245 },

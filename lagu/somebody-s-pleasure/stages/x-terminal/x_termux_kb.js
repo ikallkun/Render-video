@@ -131,12 +131,11 @@ TL.enter2 = TL.last2 + 0.34;
 TL.kbDown2 = [TL.enter2 + 0.02, TL.enter2 + 0.28];
 TL.zoom = TL.enter2 + 0.14;
 TL.photoT = TL.last2 + 0.16;
-// Transisi A (tanpa C): zoom/bloom + flash → loading v1 fade-in → bar 0 → 16%.
-TL.loadFade = TL.zoom + 0.50;     // loading v1 mulai fade-in
-TL.loadBarStart = TL.zoom + 0.77; // bar loading mulai naik
-TL.loadBarEnd = TL.zoom + 2.02;   // bar mencapai 16%
-TL.loadEndPct = 16;               // stage loading melanjutkan 16% → 100%
-TL.duration = TL.zoom + 2.16;
+// Transisi A: zoom/bloom terminal + flash putih sampai akhir Stage X, lalu Loading v1
+// tampil penuh di frame pertama dengan audio intro langsung berbunyi (tanpa fase loading di sini).
+TL.flashStart = TL.zoom + 0.10;
+TL.flashEnd = TL.zoom + 0.82;
+TL.duration = TL.zoom + 0.85;
 window.TIMELINE = TL;
 window.LOGS = LOGS.all;
 window.CFG = CFG;
@@ -319,30 +318,19 @@ window.seek = function (t) {
     rows.bar.style.visibility = 'hidden';
 
     // terminal zoom-in ke arah bar + bloom lembut
-    const u = clamp01(zt / 0.40);
+    const u = clamp01(zt / 0.55);
     const e = easeIn(u);
     root.style.transformOrigin = ((xr.left + xr.width / 2) / 1080 * 100).toFixed(2) + '% ' + ((xr.top + xr.height / 2) / 1920 * 100).toFixed(2) + '%';
     root.style.transform = 'scale(' + (1 + 1.1 * e).toFixed(4) + ')';
-    root.style.opacity = String(1 - e * 0.96);
-    root.style.filter = 'blur(' + (10 * e).toFixed(2) + 'px) brightness(' + (1 + 0.8 * e).toFixed(2) + ')';
+    root.style.opacity = String(1 - e * 0.98);
+    root.style.filter = 'blur(' + (10 * e).toFixed(2) + 'px) brightness(' + (1 + 1.0 * e).toFixed(2) + ')';
 
-    // white flash halus saat handoff
-    const fu = clamp01((zt - 0.04) / 0.50);
-    flash.style.opacity = (Math.sin(fu * Math.PI) * 0.40).toFixed(3);
+    // flash putih naik halus sampai frame terakhir Stage X → Loading v1 tampil penuh di frame berikutnya
+    const fu = clamp01((zt - (TL.flashStart - TL.zoom)) / (TL.flashEnd - TL.flashStart));
+    flash.style.opacity = (Math.pow(fu, 1.7) * 0.96).toFixed(3);
 
-    // loading v1 fade-in; progress mulai 0 → 16% (stage loading melanjutkan 16% → 100%)
-    overlay.style.opacity = '1';
-    const ut = easeOut(clamp01((zt - 0.50) / 0.42));
-    lcenter.style.opacity = String(ut);
-    lcenter.style.transform = 'translateY(' + ((1 - ut) * 18).toFixed(2) + 'px)';
-    lprompt.style.opacity = String(easeOut(clamp01((zt - 0.62) / 0.36)));
-    lbar.style.opacity = String(easeOut(clamp01((zt - 0.64) / 0.34)));
-    lstatus.style.opacity = String(easeOut(clamp01((zt - 0.98) / 0.36)));
-    lcur2.style.opacity = '1';
-    const fp = TL.loadEndPct * easeOut(clamp01((zt - 0.77) / 1.25));
-    const shown = LoadingV1.paintBlocks($('lblocks'), fp);
-    lpct.textContent = shown + '%';
-    lstatusText.textContent = LoadingV1.stepText(fp / 100);
+    // overlay loading tidak dipakai di Stage X (Loading v1 mandiri mulai bersih dengan audio intro)
+    overlay.style.opacity = '0';
     return;
   }
 

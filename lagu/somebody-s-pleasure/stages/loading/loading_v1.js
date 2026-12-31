@@ -1,29 +1,27 @@
 // HAIKAL Edition — Stage Loading v1 mandiri (Terminal Boot + block progress bar).
-// Melanjutkan progress dari akhir stage X (default 16%) sampai 100%, lalu hold.
-// Query config (diisi render_stage_loading.mjs): ?title=…&artist=…&start=16&dur=8&hold=1.5
+// Progress 0% → 100% linear mengikuti detik intro lagu, tanpa hold.
+// Query config (diisi render_stage_loading.mjs): ?title=…&artist=…&start=0&dur=4.6&hold=0
 const $ = (id) => document.getElementById(id);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
 
 const Q = new URLSearchParams(location.search);
 const qs = (k, d) => { const v = Q.get(k); return v != null && v !== '' ? v : d; };
 const CFG = {
   title: qs('title', 'Contoh Lagu'),
   artist: qs('artist', 'Nama Artis'),
-  start: Number(qs('start', 16)),
-  dur: Number(qs('dur', 8)),
-  hold: Number(qs('hold', 1.5)),
+  start: Number(qs('start', 0)),
+  dur: Number(qs('dur', 4.6)),
+  hold: Number(qs('hold', 0)),
   fps: Number(qs('fps', 60)),
 };
 
-// Progress: easeOut dari start → 100 selama `dur`, lalu hold di 100%.
-// (stage X berakhir dengan easeOut menuju 16% → kecepatan awal stage ini menyambung mulus.)
+// Progress linear: tiap detik intro = persentase yang sama (0 dtk = 0%, 4,6 dtk = 100%).
 const TL = {
   start: CFG.start,
   dur: CFG.dur,
   hold: CFG.hold,
   total: CFG.dur + CFG.hold,
-  pctAt(t) { return CFG.start + (100 - CFG.start) * easeOut(clamp01(t / CFG.dur)); },
+  pctAt(t) { return CFG.start + (100 - CFG.start) * clamp01(t / CFG.dur); },
 };
 window.TL = TL;
 window.CFG = CFG;

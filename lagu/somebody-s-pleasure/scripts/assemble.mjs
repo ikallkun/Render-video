@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 // ============================================================================
-// ASSEMBLE — gabungkan Stage X + Loading v1 + Master VS Code → satu video akhir.
+// ASSEMBLE — gabungkan Stage X + Loading v1 + fast intro dive + Master → video akhir.
 //
 // Urutan default (alur cerita lagu ini):
-//   Stage X (Termux + Gboard)  : 0 – 20,083 dtk — video saja + SFX ketikan (x_typing_sfx.wav)
-//   Loading v1 (16% → 100%)    : 4,6 dtk — AUDIO master 0–4,6 dtk (intro instrumental) mulai di sini
-//   Master VS Code (4,6 → 67)  : 62,4 dtk — mulai tepat di lirik pertama; audio lanjut 4,6 → 67 dtk
-//   (intro dive 0–4,6 dtk di awal master dilewati; baris wrapper `export async function…` /
-//    `const lyrics = [` tetap ada di editor dan ikut terlihat di atas lirik; credit hold tetap di akhir).
+//   Stage X (Termux + Gboard)   : 0 – 18,77 dtk — video saja + SFX ketikan (x_typing_sfx.wav)
+//                                 ujungnya zoom/bloom + flash putih, cut ke Loading penuh.
+//   Loading v1 (0% → 100%)      : 4,60 dtk — AUDIO master 0–4,6 dtk (intro instrumental) mulai
+//                                 di frame pertama; persentase linear mengikuti detik intro;
+//                                 100% = intro habis, tanpa hold.
+//   Fast intro dive             : 0,38 dtk — master 0–4,6 dtk dipercepat 12× (wrapper
+//                                 `export async function…` / `const lyrics = [` ditulis cepat
+//                                 + kamera sweep) sebagai transisi Loading → lirik.
+//   Master VS Code (4,6 → 67)   : 62,40 dtk — mulai tepat di lirik pertama; audio master lanjut
+//                                 4,6 → 67 dtk. (intro dive 0–4,6 sudah dilewati; baris wrapper
+//                                 tetap ada di atas lirik; credit `created by HAIKAL` hold di akhir.)
 //
-// Audio akhir = [SFX ketikan Stage X] + [audio master penuh 0–67 dtk].
-// Karena Loading (4,6) + Master terpotong (62,4) = 67,0 = durasi audio master, lagu mengalir
-// mulus dari intro saat Loading langsung ke lirik pertama tanpa jeda/dobel.
-//
-// Video: X + Loading di-concat stream-copy; master dipotong frame-akurat di 4,6 dtk (frame 276)
-// lalu di-encode ulang dengan pengaturan x264 yang sama agar bisa stream-copy concat.
+// Audio akhir = [SFX ketikan Stage X] + [master 0–4,6 saat Loading] + [hening selama fast dive]
+//               + [master 4,6–67 saat Master lirik].
+// Video: X + Loading stream-copy; fast dive & master terpotong di-encode ulang dengan pengaturan
+// x264 yang sama (CRF 15, bt709) agar bisa stream-copy concat.
 //
 // Usage:
 //   node scripts/assemble.mjs                        # default: x,load,master
@@ -34,6 +38,8 @@ const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'output');
 const WANT = { width: 1080, height: 1920, fps: 60, pix: 'yuv420p', codec: 'h264' };
 const MASTER_START_DEFAULT = 4.6; // detik — awal lirik pertama di master (intro instrumental 0–4,6)
+const INTRO_LEN = 4.6;            // detik — panjang intro lagu (audio master 0–4,6)
+const FAST_SPEED = 12;            // fast intro dive = master 0–4,6 dipercepat 12× (23 frame ≈ 0,383 dtk)
 
 const DEFAULT_INPUTS = {
   master: path.join(OUT_DIR, META.outputName || 'master_1080x1920_60fps.mp4'),
@@ -118,7 +124,12 @@ if (!tokens.includes('master')) throw new Error('--order wajib menyertakan maste
 const fullStory = tokens.join(',') === 'x,load,master';
 const masterStart = fullStory ? Number(opt.masterStart) : 0;
 if (!Number.isFinite(masterStart) || masterStart < 0) throw new Error('--master-start tidak valid: ' + opt.masterStart);
+if (fullStory && Math.abs(masterStart - INTRO_LEN) > 0.02) {
+  throw new Error(`--master-start harus ${INTRO_LEN} dtk (awal lirik pertama); diberi ${masterStart}`);
+}
 const trimFrames = Math.round(masterStart * WANT.fps);
+const fastFrames = fullStory && trimFrames > 0 ? Math.round(trimFrames / FAST_SPEED) : 0;
+const fastDur = fastFrames / WANT.fps;
 
 const segs = [];
 for (const t of tokens) {
@@ -149,7 +160,7 @@ const masterSeg = segs.find((s) => s.key === 'master');
 if (!masterSeg.a) throw new Error('Master tidak punya stream audio: ' + masterSeg.file + '\nRender master dengan audio (node scripts/render.mjs --merge) atau tambahkan audio dulu.');
 for (const s of segs) if (s.key !== 'master' && s.a) console.log(`[assemble] catatan: audio di "${s.key}" diabaikan — audio akhir diambil dari master.`);
 
-const totalFrames = segs.reduce((s, x) => s + x.frames, 0);
+const totalFrames = segs.reduce((s, x) => s + x.frames, 0) + (fullStory ? fastFrames : 0);
 const totalDur = totalFrames / WANT.fps;
 const xSeg = segs.find((s) => s.key === 'x');
 const loadSeg = segs.find((s) => s.key === 'load');
@@ -163,9 +174,16 @@ if (fullStory) {
   if (Math.abs(sfxInfo.duration - xSeg.duration) > 0.05) {
     throw new Error(`Durasi SFX (${sfxInfo.duration.toFixed(3)}s) ≠ durasi Stage X (${xSeg.duration.toFixed(3)}s) — render ulang stage:x`);
   }
-  const afterX = loadSeg.duration + masterSeg.duration;
-  if (Math.abs(afterX - masterAudioDur) > 0.05) {
-    throw new Error(`Loading (${loadSeg.duration.toFixed(2)}s) + Master terpotong (${masterSeg.duration.toFixed(2)}s) = ${afterX.toFixed(2)}s harus sama dengan durasi audio master (${masterAudioDur.toFixed(2)}s). Pastikan Loading 4,6 dtk dan master 67 dtk.`);
+  if (Math.abs(loadSeg.duration - INTRO_LEN) > 0.05) {
+    throw new Error(`Durasi Loading (${loadSeg.duration.toFixed(3)}s) harus sama dengan panjang intro ${INTRO_LEN}s — render ulang stage:loading (--start=0 --dur=${INTRO_LEN} --hold=0)`);
+  }
+  const masterEnd = masterStart + masterSeg.duration;
+  if (Math.abs(masterEnd - masterAudioDur) > 0.05) {
+    throw new Error(`Master video (${masterStart.toFixed(2)}–${masterEnd.toFixed(2)}s) tidak sejajar dengan audio master (${masterAudioDur.toFixed(2)}s). Pastikan master 67 dtk dan master-start ${INTRO_LEN} dtk.`);
+  }
+  const audioTotal = xSeg.duration + INTRO_LEN + fastDur + (masterAudioDur - INTRO_LEN);
+  if (Math.abs(audioTotal - totalDur) > 0.06) {
+    throw new Error(`Total audio (${audioTotal.toFixed(3)}s) ≠ total video (${totalDur.toFixed(3)}s)`);
   }
 }
 
@@ -175,35 +193,71 @@ if (fs.existsSync(opt.out) && !opt.force) {
   process.exit(0);
 }
 
-console.log('[assemble] urutan:', segs.map((s) => `${s.key} (${s.frames} fr, ${s.duration.toFixed(2)} s${s.trimFrames ? `, master mulai ${(s.trimFrames / WANT.fps).toFixed(2)} s` : ''})`).join(' → '));
+const segLabel = (s) => `${s.key} (${s.frames} fr, ${s.duration.toFixed(2)} s${s.trimFrames ? `, master mulai ${(s.trimFrames / WANT.fps).toFixed(2)} s` : ''})`;
+console.log('[assemble] urutan:', fullStory
+  ? [
+    segLabel(xSeg), segLabel(loadSeg),
+    `fast-intro (${fastFrames} fr, ${fastDur.toFixed(2)} s, master 0–${masterStart} dtk @${FAST_SPEED}×)`,
+    segLabel(masterSeg),
+  ].join(' → ')
+  : segs.map(segLabel).join(' → '));
 console.log(`[assemble] total ${totalFrames} frame = ${totalDur.toFixed(2)} s @ ${WANT.fps} fps`);
 if (fullStory) {
-  console.log(`[assemble] audio: SFX ketikan Stage X 0–${xSeg.duration.toFixed(2)}s → audio master 0–${masterAudioDur.toFixed(2)}s mulai saat Loading (t=${xSeg.duration.toFixed(3)}s); master video mulai ${masterStart}s (frame ${trimFrames})`);
+  console.log(`[assemble] audio: SFX Stage X 0–${xSeg.duration.toFixed(2)}s → intro master 0–${INTRO_LEN}s saat Loading → hening ${fastDur.toFixed(3)}s (fast dive) → master ${INTRO_LEN}–${masterAudioDur.toFixed(2)}s sinkron dengan Master video (mulai ${masterStart}s / frame ${trimFrames})`);
 }
 
 const tmpDir = path.join(OUT_DIR, '.assemble_tmp');
 fs.rmSync(tmpDir, { recursive: true, force: true });
 fs.mkdirSync(tmpDir, { recursive: true });
 
+const H264_COMMON = ['-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-profile:v', 'high', '-level:v', '5.1',
+  '-x264-params', 'aq-mode=3:aq-strength=1.0:colorprim=bt709:transfer=bt709:colormatrix=bt709',
+  '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+  '-r', String(WANT.fps), '-movflags', '+faststart'];
+const VF_COMMON = 'format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
+
+// ── Fast intro dive: master 0–4,6 dtk dipercepat 12× (wrapper ditulis cepat + kamera sweep) ──
+let fastVideoFile = null;
+if (fullStory && fastFrames > 0) {
+  fastVideoFile = path.join(tmpDir, 'master_fast.mp4');
+  const fastVf = `trim=start_frame=0:end_frame=${trimFrames},select='not(mod(n\\,${FAST_SPEED}))',setpts=N/(${WANT.fps}*TB),${VF_COMMON}`;
+  runFfmpeg(['-y', '-hide_banner', '-loglevel', 'error',
+    '-i', masterSeg.file,
+    '-vf', fastVf, '-an', '-frames:v', String(fastFrames),
+    ...H264_COMMON, fastVideoFile], 'Fast intro dive');
+  const fp = probe(fastVideoFile);
+  if (fp.frames !== fastFrames || fp.width !== WANT.width || fp.height !== WANT.height || fp.pix !== WANT.pix || fp.fps !== `${WANT.fps}/1`) {
+    throw new Error(`Hasil fast intro dive tidak valid: ${fp.frames} frame ${fp.width}x${fp.height} ${fp.pix} ${fp.fps} (harus ${fastFrames} frame ${WANT.width}x${WANT.height} ${WANT.pix} ${WANT.fps}/1)`);
+  }
+}
+
 // ── Potong master mulai frame 276 (4,6 dtk) — frame-akurat, re-encode pengaturan sama ──
 let masterVideoFile = masterSeg.file;
 if (masterSeg.trimFrames > 0) {
   masterVideoFile = path.join(tmpDir, 'master_trim.mp4');
-  const trimVf = `trim=start_frame=${masterSeg.trimFrames}:end_frame=${masterSeg.rawFrames},setpts=PTS-STARTPTS,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
+  const trimVf = `trim=start_frame=${masterSeg.trimFrames}:end_frame=${masterSeg.rawFrames},setpts=PTS-STARTPTS,${VF_COMMON}`;
   runFfmpeg(['-y', '-hide_banner', '-loglevel', 'error',
     '-i', masterSeg.file,
     '-vf', trimVf, '-an', '-frames:v', String(masterSeg.frames),
-    '-c:v', 'libx264', '-preset', 'fast', '-crf', '15', '-profile:v', 'high', '-level:v', '5.1',
-    '-x264-params', 'aq-mode=3:aq-strength=1.0:colorprim=bt709:transfer=bt709:colormatrix=bt709',
-    '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-    '-r', String(WANT.fps), '-movflags', '+faststart', masterVideoFile], 'Potong master');
+    ...H264_COMMON, masterVideoFile], 'Potong master');
   const tp = probe(masterVideoFile);
   if (tp.frames !== masterSeg.frames || tp.width !== WANT.width || tp.height !== WANT.height || tp.pix !== WANT.pix) {
     throw new Error(`Hasil potong master tidak valid: ${tp.frames} frame ${tp.width}x${tp.height} ${tp.pix} (harus ${masterSeg.frames} frame ${WANT.width}x${WANT.height} ${WANT.pix})`);
   }
 }
 
-const videoFiles = segs.map((s) => (s.key === 'master' ? masterVideoFile : s.file));
+let videoFiles;
+if (fullStory) {
+  videoFiles = [];
+  for (const s of segs) {
+    if (s.key === 'master') {
+      if (fastVideoFile) videoFiles.push(fastVideoFile);
+      videoFiles.push(masterVideoFile);
+    } else videoFiles.push(s.file);
+  }
+} else {
+  videoFiles = segs.map((s) => (s.key === 'master' ? masterVideoFile : s.file));
+}
 const listTxt = path.join(tmpDir, 'concat.txt');
 fs.writeFileSync(listTxt, videoFiles.map((f) => `file '${escPath(f)}'`).join('\n') + '\n');
 
@@ -211,12 +265,18 @@ let af;
 let audioInputs;
 if (fullStory) {
   const xDur = xSeg.duration.toFixed(6);
+  const introDur = INTRO_LEN.toFixed(6);
+  const gapDur = fastDur.toFixed(6);
   const mDur = masterAudioDur.toFixed(6);
   const tDur = totalDur.toFixed(6);
+  const stereo = 'aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo';
   af = [
-    `[1:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,atrim=0:${xDur},apad=whole_dur=${xDur},asetpts=N/SR/TB[sfx]`,
-    `[2:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,atrim=0:${mDur},asetpts=N/SR/TB[mus]`,
-    `[sfx][mus]concat=n=2:v=0:a=1,atrim=0:${tDur},asetpts=N/SR/TB[a]`,
+    `[1:a]${stereo},atrim=0:${xDur},apad=whole_dur=${xDur},asetpts=N/SR/TB[sfx]`,
+    `[2:a]${stereo},asplit=2[m0][m1]`,
+    `[m0]atrim=0:${introDur},apad=whole_dur=${introDur},asetpts=N/SR/TB[intro]`,
+    `anullsrc=r=48000:cl=stereo,atrim=duration=${gapDur},${stereo},asetpts=N/SR/TB[gap]`,
+    `[m1]atrim=${introDur}:${mDur},asetpts=N/SR/TB[rest]`,
+    `[sfx][intro][gap][rest]concat=n=4:v=0:a=1,atrim=0:${tDur},asetpts=N/SR/TB[a]`,
   ].join(';');
   audioInputs = ['-i', opt.sfx, '-i', masterSeg.file];
 } else {

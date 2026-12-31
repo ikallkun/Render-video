@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Render STAGE X — Termux + Gboard (status bar final, tanpa title bar) → transisi A (tanpa C) → loading v1 16%.
+// Render STAGE X — Termux + Gboard (status bar final, tanpa title bar) → transisi A (zoom/bloom + flash putih) → cut ke Loading v1 penuh.
 // Sumber data lagu: ../../choreography.js (META, LINES, CAMERA_SHOTS) — otomatis mengikuti lagu.
 //
 //   node stages/x-terminal/render_stage_x.mjs                                  # produksi: photo + video 1080×1920@60 (lama di device)
@@ -72,7 +72,7 @@ if (opt.mode === 'all' || opt.mode === 'video') {
   const fullFrames = Math.ceil(TL.duration * FPS - 1e-6);
   const frames = opt.limit > 0 ? Math.min(fullFrames, Math.round(Number(opt.limit) * FPS)) : fullFrames;
   const dur = frames / FPS;
-  console.log(`TIMELINE  total=${TL.duration.toFixed(2)}s  frames=${frames}@${FPS}fps (${dur.toFixed(2)}s)  zoom=${TL.zoom.toFixed(2)}  enter1=${TL.enter1.toFixed(2)}  enter2=${TL.enter2.toFixed(2)}  loadFade=${TL.loadFade.toFixed(2)}  loadEnd=${TL.loadEndPct}%`);
+  console.log(`TIMELINE  total=${TL.duration.toFixed(2)}s  frames=${frames}@${FPS}fps (${dur.toFixed(2)}s)  zoom=${TL.zoom.toFixed(2)}  enter1=${TL.enter1.toFixed(2)}  enter2=${TL.enter2.toFixed(2)}  flash=${TL.flashStart.toFixed(2)}–${TL.flashEnd.toFixed(2)}`);
   // SFX ketikan (klik keyboard + Enter) dari T1_EVENTS/T2_EVENTS — berhenti saat keyboard turun.
   const ev = await page.evaluate(() => ({
     t1: window.T1_EVENTS, t2: window.T2_EVENTS,
@@ -90,7 +90,7 @@ if (opt.mode === 'all' || opt.mode === 'video') {
     const raw = [
       0.25, 0.74, TL.type1Start + 1.4, TL.enter1 - 0.2, TL.enter1 + 0.95, TL.enter1 + 3.2,
       TL.prompt2 + 0.22, TL.type2Start + 1.4, slashT, TL.last2 - 0.2, TL.enter2 + 0.05,
-      TL.zoom + 0.22, TL.zoom + 0.78, TL.zoom + 1.6,
+      TL.zoom + 0.22, TL.zoom + 0.55, TL.zoom + 0.82,
     ].filter((x) => x != null);
     const times = raw.map((t) => +Math.max(0, Math.min(dur - 0.02, t)).toFixed(2))
       .sort((a, b) => a - b).filter((t, i, a) => i === 0 || t - a[i - 1] > 0.05);

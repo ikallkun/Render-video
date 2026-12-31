@@ -315,7 +315,13 @@ const info = {
 console.log('[assemble] verify', JSON.stringify(info, null, 2));
 const problems = [];
 if (info.frames !== totalFrames) problems.push(`frames ${info.frames} ≠ ${totalFrames}`);
-if (v.avg_frame_rate !== `${WANT.fps}/1`) problems.push(`avg_frame_rate ${v.avg_frame_rate}`);
+{
+  const [an, ad] = String(v.avg_frame_rate || '').split('/').map(Number);
+  const avgFps = ad ? an / ad : Number(v.avg_frame_rate);
+  if (v.r_frame_rate !== `${WANT.fps}/1` || !Number.isFinite(avgFps) || Math.abs(avgFps - WANT.fps) > 0.05) {
+    problems.push(`frame rate r=${v.r_frame_rate} avg=${v.avg_frame_rate}`);
+  }
+}
 if (Number(v.width) !== WANT.width || Number(v.height) !== WANT.height) problems.push('resolusi salah');
 if (Math.abs(Number(j.format.duration) - totalDur) > 0.05) problems.push(`durasi ${j.format.duration} ≠ ${totalDur.toFixed(3)}`);
 if (!a) problems.push('tidak ada audio');
